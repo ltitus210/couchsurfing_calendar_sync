@@ -1,16 +1,21 @@
 <!doctype html><html><head><title>Synthetic Guest - Messages - Couchsurfing</title></head><body>
 <button aria-label="Profile">Profile</button><div id="app"></div><script>
-let stays=false;
+let stays=false;let activeTab='Chats';
 const examples={Incoming_ch:{id:'Incoming_tp_cs',banner:'Pending Stay',heading:'Stay Request',controls:'<button onclick="window.unsafe()">Accept Stay</button><button onclick="window.unsafe()">Decline</button>'},Confirmed_ch:{id:'Confirmed_tp_cs',banner:'Confirmed Stay',heading:'Your Guest',controls:''},Outgoing_ch:{id:'Outgoing_tp_cs',banner:'Pending Stay',heading:'Your Request',controls:'<button onclick="window.unsafe()">View Your Trip</button><button onclick="window.unsafe()">Cancel Request</button>'}};
 examples.OutgoingConfirmed_ch={...examples.Outgoing_ch,id:'OutgoingConfirmed_tp_cs',banner:'Confirmed Stay'};
 examples.OutgoingAccepted_ch={...examples.Outgoing_ch,id:'OutgoingAccepted_tp_cs',banner:'Accepted Stay'};
 examples.Unknown_ch={...examples.Outgoing_ch,id:'Unknown_tp_cs',heading:'Your Stay',controls:''};
+examples.Request_ch_cr={id:'Request_tp_cs',banner:'Want to host Synthetic Guest?',heading:'Pending Request',controls:'<button onclick="window.unsafe()">View Trip</button><p>Your address is only revealed after both sides confirm</p>'};
+function chatBase(id){return id.endsWith('_cr')?'/c/chat/request/all/'+id:'/c/chat/'+id;}
 function render(){
 const area=document.querySelector('#app');if(location.pathname==='/c/home'){area.innerHTML='<button data-messages>Messages</button>';return;}
-const chat=location.pathname.split('/')[3];const example=examples[chat];
-const sidebar='<h1>Messages</h1><aside><nav role="tablist"><button role="tab">Chats</button><button role="tab">Chat Requests</button></nav><div><input type="search" aria-label="Search"></div><button data-stays aria-pressed="'+stays+'">Stays</button><button data-filter>Pending</button><button data-filter>Confirmed</button><div>'+Object.keys(examples).map(id=>'<a href="/c/chat/'+id+'">Synthetic chat</a>').join('')+'</div></aside>';
-let main='';if(example){main='<section><a data-detail href="/c/chat/'+chat+'/stays/'+example.id+'">'+example.banner+'</a><ul role="log"><li>PRIVATE MESSAGE NOT TO BE EXTRACTED</li></ul><textarea aria-label="Type your message"></textarea></section>';if(location.pathname.includes('/stays/'))main+='<aside><h4>'+example.heading+'</h4><div><span>When</span><p>Wednesday, November 11 – Thursday, November 12, 2026</p></div><div><span>Travelers</span><p>1 Traveler</p></div>'+example.controls+'</aside>';}
+const parts=location.pathname.split('/');const chat=parts[3]==='request'?parts[5]:parts[3];const example=examples[chat];
+const requests=parts[3]==='request'||activeTab==='Chat Requests';
+const visible=Object.keys(examples).filter(id=>requests===id.endsWith('_cr'));
+const filters=requests?'<button data-filter aria-pressed="true">All</button><button data-filter>Received</button><button data-filter>Sent</button>':'<button data-stays '+(stays?'aria-pressed="true"':'')+'>Stays</button>'+(stays?'<button data-filter>Pending</button><button data-filter>Confirmed</button>':'');
+const sidebar='<h1>Messages</h1><aside><nav role="tablist"><button data-tab="Chats" role="tab" aria-selected="'+!requests+'">Chats</button><button data-tab="Chat Requests" role="tab" aria-selected="'+requests+'">Chat Requests</button></nav><div><input type="search" aria-label="Search"></div>'+filters+'<div>'+visible.map(id=>'<a href="'+chatBase(id)+'">Synthetic chat</a>').join('')+'</div></aside>';
+let main='';if(example){main='<section><a data-detail aria-label="'+example.banner+'" href="'+chatBase(chat)+'/stays/'+example.id+'">'+example.banner+'<span>Nov 24 – 26</span><button>View Request</button></a><ul role="log"><li>PRIVATE MESSAGE NOT TO BE EXTRACTED</li></ul><textarea aria-label="Type your message"></textarea></section>';if(location.pathname.includes('/stays/'))main+='<aside><h4>'+example.heading+'</h4><div><span>When</span><p>'+(chat.endsWith('_cr')?'Tuesday, November 24 – Thursday, November 26, 2026 (flexible)':'Wednesday, November 11 – Thursday, November 12, 2026')+'</p></div><div><span>Travelers</span><p>1 Traveler</p></div>'+example.controls+'</aside>';}
 area.innerHTML=sidebar+main;
 }
-document.addEventListener('click',e=>{if(e.target.closest('[data-messages]')){history.pushState({},'', '/c/chat');render();}if(e.target.closest('[data-stays]')){stays=!stays;render();}const link=e.target.closest('a[data-detail]');if(link){e.preventDefault();history.pushState({},'',link.getAttribute('href'));render();}});render();
+document.addEventListener('click',e=>{if(e.target.closest('[data-messages]')){history.pushState({},'', '/c/chat');render();}const tab=e.target.closest('[data-tab]');if(tab){activeTab=tab.dataset.tab;history.pushState({},'',activeTab==='Chat Requests'?'/c/chat/request/all':'/c/chat');render();}if(e.target.closest('[data-stays]')){stays=!stays;render();}const link=e.target.closest('a[data-detail]');if(link){e.preventDefault();history.pushState({},'',link.getAttribute('href'));render();}});render();
 </script></body></html>

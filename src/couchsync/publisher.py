@@ -10,11 +10,24 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
-from .util import https_url
+from .util import atomic_write, https_url
 
 
 class Publisher(Protocol):
     def publish(self, feed: str, data: bytes) -> None: ...
+
+
+def publish_local(cfg, rendered: dict[str, bytes]) -> None:
+    """Publish privacy-filtered ICS only; never copy the application data directory."""
+    if not cfg.local_publish_dir:
+        return
+    directory = Path(cfg.local_publish_dir).expanduser()
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    for feed, data in rendered.items():
+        if feed not in cfg.feeds:
+            raise ValueError("Only enabled calendar feeds can be published")
+        name = "couchsurfing.ics" if feed == "all" else f"{feed}.ics"
+        atomic_write(directory / name, data)
 
 
 class WebDAV:

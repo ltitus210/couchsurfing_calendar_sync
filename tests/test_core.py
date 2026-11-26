@@ -128,7 +128,9 @@ def test_hosting_pending_confirmed_and_dates(db, cfg):
     assert item.decoded("dtstart") == date(2026, 12, 4)
     assert item.decoded("dtend") == date(2026, 12, 7)
     assert str(item["transp"]) == "TRANSPARENT"
-    assert b"SECRET" not in generate(db.rows(), cfg)
+    assert b"SECRET GUEST" in generate(db.rows(), cfg)
+    assert b"SECRET MESSAGE" not in generate(db.rows(), cfg)
+    assert b"SECRET ADDRESS" not in generate(db.rows(), cfg)
     apply(db, [replace(request, status="confirmed")])
     item = components(db, cfg)[0]
     assert item["uid"] == uid and int(item["sequence"]) == 1
@@ -259,7 +261,7 @@ def test_separate_feed_privacy_and_filtering(db, cfg):
     assert len(components(db, cfg, "events")) == 1
     assert len(components(db, cfg, "hosting")) == 1
     item = components(db, cfg, "confirmed")[0]
-    assert str(item["summary"]) == "Busy"
+    assert str(item["summary"]) == "Couchsurfing Busy"
     assert "x-couchsync-status" not in item
 
 
@@ -297,14 +299,15 @@ def test_stay_calendar_direction_labels_urls_and_privacy(db, cfg, direction, mod
     else:
         assert "url" not in item
     if mode in {"busy", "private"}:
-        assert str(item["summary"]) == "Busy"
+        assert str(item["summary"]) == "Couchsurfing Busy"
         assert "x-couchsync-direction" not in item
     else:
         label = "Stay" if direction == "outgoing" else "Hosting Request"
-        assert str(item["summary"]).startswith(label + " [Pending]")
+        assert str(item["summary"]).startswith("Couchsurfing " + label + " [Pending]: ")
         assert str(item["x-couchsync-direction"]) == direction
-        assert ("Staying with" if direction == "outgoing" else "Hosting") in str(item["summary"])
-    if mode != "full":
+    if mode in {"full", "limited"}:
+        assert str(item["summary"]).endswith(": PERSON NAME")
+    else:
         assert b"PERSON NAME" not in generate(db.rows(), cfg)
     assert len(components(db, cfg, "hosting")) == int(direction == "incoming")
     assert len(components(db, cfg, "stays")) == int(direction == "outgoing")
@@ -319,7 +322,7 @@ def test_event_calendar_labels_and_default_source_url(db, cfg, status):
     url = "https://www.couchsurfing.com/c/events/synthetic-Example_ho"
     apply(db, [event(status, url=url)])
     item = components(db, cfg)[0]
-    assert str(item["summary"]).startswith(f"Event [{status.title()}]")
+    assert str(item["summary"]).startswith(f"Couchsurfing Event [{status.title()}]")
     assert str(item["url"]) == url
 
 
@@ -334,3 +337,57 @@ def test_incoming_and_outgoing_stays_have_distinct_keys_without_changing_old_key
     cfg.feeds = {"stays": {}}
     cfg.validate()
     assert len(components(db, cfg, "stays")) == 1
+
+
+@pytest.mark.parametrize(
+    "direction,label,fallback,name",
+    [
+        ("incoming", "Hosting Request", "Guest", "Fictional Guest"),
+        ("outgoing", "Stay", "Host", "Fictional Host"),
+    ],
+)
+@pytest.mark.parametrize("observations_only", [False, True])
+def test_confirmation_keeps_the_correct_person_name(
+    db, cfg, direction, label, fallback, name, observations_only
+):
+    record = Record(
+        "role-transition",
+        "hosting",
+        name,
+        "2026-12-01",
+        "2026-12-03",
+        status="pending",
+        direction=direction,
+    )
+    apply(db, [record])
+    pending = components(db, cfg)[0]
+    assert str(pending["summary"]) == f"Couchsurfing {label} [Pending]: {name}"
+    with db.transaction():
+        db.apply(
+            [replace(record, status="confirmed", title=fallback)],
+            not observations_only,
+            observations_only=observations_only,
+        )
+    confirmed = components(db, cfg)[0]
+    assert confirmed["uid"] == pending["uid"]
+    assert int(confirmed["sequence"]) == 1
+    assert str(confirmed["summary"]) == f"Couchsurfing {label} [Confirmed]: {name}"
+    assert str(confirmed["x-couchsync-direction"]) == direction
+    # Repeating an unnamed observation does not erase the name or bump revisions.
+    with db.transaction():
+        db.apply(
+            [replace(record, status="confirmed", title=fallback)],
+            not observations_only,
+            observations_only=observations_only,
+        )
+    assert int(components(db, cfg)[0]["sequence"]) == 1
+    # A verified name change can still update the same entry.
+    with db.transaction():
+        db.apply(
+            [replace(record, status="confirmed", title="Updated Person")],
+            not observations_only,
+            observations_only=observations_only,
+        )
+    renamed = components(db, cfg)[0]
+    assert renamed["uid"] == pending["uid"] and int(renamed["sequence"]) == 2
+    assert str(renamed["summary"]).endswith(": Updated Person")

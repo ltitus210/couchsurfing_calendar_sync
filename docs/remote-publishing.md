@@ -55,3 +55,35 @@ retention policy. URLs must be treated as credentials and should never be pasted
 Validation: request flow, atomic publication failure behavior and revocation are tested
 with an HTTP mock transport. Actual TLS/WebDAV infrastructure and calendar-provider GET
 must be checked after deploying a server. No remote server was provisioned during this build.
+
+## Publish to any local folder
+
+Couchsync can save calendar files in any local folder on your computer. Add this at the
+**top** of your configuration, before any `[section]` headers, using your chosen path:
+
+```toml
+local_publish_dir = "~/Calendars/Couchsurfing"
+```
+
+Publish the latest saved snapshot immediately, without another scrape:
+
+```sh
+couchsync calendar publish
+```
+
+Use the same `--config` argument as your running worker. The combined feed is
+`couchsurfing.ics` in the chosen folder; other enabled feeds use `<feed>.ics`. Successful
+syncs refresh those files. Failed scrapes and dry-runs keep the last good copy. Only
+privacy-filtered ICS files are saved there; sessions, databases and logs stay elsewhere.
+Remove `local_publish_dir` to stop folder publishing; existing copies remain until deleted.
+
+If the folder is synchronized by Dropbox, Google Drive or another file-sync service,
+you can use that service to generate a publicly accessible URL to the file. Calendar
+subscriptions need a stable URL that returns the ICS file directly, without a login or
+preview page. An ordinary share link may need conversion or may not support subscriptions.
+Wait for upload, subscribe to the direct-file URL, and verify that a later file update
+appears in Calendar. Provider redirects, shared-link behavior and calendar refresh delays
+still need testing. Anyone with the public URL may read the selected calendar data.
+
+For Apple devices, add the usable URL in Calendar with **File → New Calendar Subscription**
+and choose **Location: iCloud**. The computer running Couchsync must still sync for new data.

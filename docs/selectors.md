@@ -31,12 +31,14 @@ The versioned defaults in `couchsync.scraper.defaults` use the November 2026 Eng
 - Going, Interested and Organizing tabs, scoped event cards and structured Event JSON-LD,
   including venue/postal address and description (About). These details are re-read each run.
 - Invited, when that tab is available; otherwise a diagnostic note and preserved data.
-- Messages → Chats / Chat Requests → Stays → Pending / Confirmed. Hosting uses assumed
-  panel labels/controls with positive direction checks. “Your Request” or
+- Messages → Chats → Stays → Pending / Confirmed, plus the separate Chat Requests → All
+  view. Received requests use a “Want to host …?” banner and Pending Request details;
+  inspecting them does not require accepting the chat. Panel/control labels establish direction. “Your Request” or
   “View Your Trip” identifies an outgoing Stay; incoming guest requests are Hosting Requests. Host acceptance alone remains pending.
 - Explicit English empty-state captions; no timeout is interpreted as an empty list.
 
-Incoming/confirmed stay layouts, invitation/empty states and other languages still need live validation.
+Received pending-request metadata and “Nothing Planned Yet” were inspected live on November 25.
+Full automated stay traversal, other stay states, invitations and other languages still need validation.
 Unrecognized hosting panels are skipped with `source_notes`; event sources can still update.
 The adapter never reads private conversation bodies for calendar data or clicks request actions.
 The `hosting` source category includes both hosting requests and outgoing stays.

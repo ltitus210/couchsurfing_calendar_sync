@@ -51,6 +51,14 @@ Keep the server Terminal open until you [enable background services](docs/setup-
 | Hosting Request: Pending / Confirmed | Incoming requests from guests staying with you |
 | Stay: Pending / Confirmed | Outgoing requests you sent to hosts; you are surfing |
 
+Titles start with Couchsurfing, for example:
+
+- `Couchsurfing Event [Interested] Community Meetup`
+- `Couchsurfing Hosting Request [Pending]: Alex Example`
+- `Couchsurfing Stay [Confirmed]: Sam Example`
+
+Guest/host names are included by default when available. Generic/Busy/Private modes hide names.
+
 Event entries include the venue/postal address, About text and source page URL with
 the default Limited or Full privacy settings. These details refresh on successful syncs
 of the event; the same calendar entry is updated. Requests/stays also include source links.
@@ -69,9 +77,11 @@ still need live validation. Existing selector overrides take precedence.
 - [Optional inspection and layout repairs](docs/selectors.md)
 - [Hourly update limits and traffic counters](docs/hourly-events.md)
 - [Apple Calendar](docs/apple-calendar.md) · [Google Calendar](docs/google-calendar.md)
-- [Remote HTTPS publishing](docs/remote-publishing.md)
+- [HTTPS and arbitrary local-folder publishing](docs/remote-publishing.md)
 - [Calendar data and privacy](docs/data-policy.md) · [Security](docs/security.md)
 - [Uninstall](docs/uninstall.md) · [Maintenance](docs/maintenance.md) · [Contributing](CONTRIBUTING.md)
 
+Calendar files can also be saved to any local folder. A folder synced by Dropbox, Google
+Drive or another provider can be shared through a public direct-file URL when supported.
 The local feed serves saved snapshots; feed requests never scrape Couchsurfing.
 Subscriptions are read-only. Google Calendar and other devices need a reachable HTTPS URL.

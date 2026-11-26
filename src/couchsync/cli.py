@@ -14,7 +14,7 @@ from filelock import FileLock
 from .calendar import generate
 from .config import Config
 from .database import Database
-from .publisher import WebDAV, serve
+from .publisher import WebDAV, publish_local, serve
 from .scraper import browser
 from .scraper.selectors import load
 from .secrets import Session, Vault
@@ -212,6 +212,12 @@ def calendar_command(cfg, args):
         suffix = "couchsurfing" if args.feed == "all" else args.feed
         print(f"http://127.0.0.1:{cfg.port}/{suffix}.ics")
         return
+    if args.action == "publish" and cfg.local_publish_dir:
+        data = (cfg.data / "snapshots" / f"{args.feed}.ics").read_bytes()
+        publish_local(cfg, {args.feed: data})
+        print("Published completed snapshot to local folder")
+        if not cfg.remote:
+            return
     vault, _ = auth_objects(cfg)
     if args.action == "credentials":
         vault.set("webdav-user", input("WebDAV publishing username: "))

@@ -40,6 +40,9 @@ change the scraper's selectors. Keep the requested Chrome page open while suppor
 | `not_due` | A sync/check/dry-run, including a failed one, happened within the configured interval. Wait normally one hour from that attempt; do not reset timestamps |
 | `updated_observations`, `complete: false` | Expected successful observation update with unverified full-list coverage; missing records remain preserved |
 | Event count differs from inspected profile | Fixed-count bootstrap safety check. Re-inspect if unexpected; after a validated first run, use the documented profile upgrade rather than guessing counts |
+| Organizing shows Nothing Planned Yet | Normal empty state supported by current defaults. Older custom profiles without an empty marker can block the whole update |
+| A calendar shared from a local folder stays old | Check `status` / `logs` for a successful scrape, then ensure any file-sync application has uploaded the file. Loaded jobs alone do not prove freshness |
+| Pending stay is in Chat Requests | Current defaults inspect received requests separately from Chats → Stays; an events-only custom profile cannot import them |
 | Empty tab without a verified empty marker | Stop and ask for adapter inspection. A missing selector cannot be accepted as an empty account |
 | Unknown status, wrong detail identity, missing fields, incomplete pagination | Required validation failed. Preserve the good feed and inspect the failed component; do not weaken checks just to pass |
 | High request total | Includes browser assets. Review attempted/allowed/blocked counts and types; do not repeatedly scrape to measure |

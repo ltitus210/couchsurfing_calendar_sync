@@ -285,7 +285,10 @@ async def scrape(cfg, session) -> tuple[list, dict]:
                 if blocked:
                     raise SelectorError("Account access restriction encountered; stopping")
                 https_url(page.url, couchsurfing=True)
-                batch = await collect_page(page, source, adapter["auth_marker"], detail_seen)
+                try:
+                    batch = await collect_page(page, source, adapter["auth_marker"], detail_seen)
+                except SelectorError as exc:
+                    raise SelectorError(f"{source['category']}: {exc}") from None
                 if blocked:
                     raise SelectorError("Account access restriction encountered; stopping")
                 for record in batch:

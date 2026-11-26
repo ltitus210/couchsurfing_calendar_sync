@@ -3,6 +3,8 @@
 # Shared website defaults are bundled; initial inspection is not required.
 # Optional local repair override (relative to this config):
 # selector_file = "custom-selectors.toml"
+# Optional: save calendar feeds to any local folder after successful syncs.
+# local_publish_dir = "~/Calendars/Couchsurfing"
 name = "Couchsurfing"
 interval = 3600
 retention_days = 90

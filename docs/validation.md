@@ -126,3 +126,34 @@ live scrape was performed; structured postal-address variations remain fixture-v
 
 The expanded **134-test suite passed on Python 3.13.5 / Intel macOS**. Ruff, packaging,
 documentation checks and the secret scan also passed.
+
+## November 21: arbitrary local-folder publishing
+
+An optional `local_publish_dir` copies privacy-filtered ICS snapshots to any chosen local
+folder after successful syncs. The combined feed keeps the name `couchsurfing.ics`.
+Local `calendar publish` can save an existing snapshot without scraping or requiring
+website credentials. Tests cover stable filenames, privacy filtering and preserving the
+last good copy on dry-run/scrape failure. All 140 tests passed on Python 3.13.5 / Intel macOS.
+File-sync provider uploads, public direct-file links and subscription refresh are separate
+integration steps and remain unverified across providers.
+
+## November 25: empty Organizing and received pending requests
+
+Read-only inspection confirmed “Nothing Planned Yet” as an explicit empty Organizing state.
+Received stays use a separate Chat Requests route, a “Want to host …?” banner and Pending
+Request details. The adapter recognizes those routes, selects Stays before waiting for
+its filters, and waits for tab selection and async banners. Dedicated metadata and sidebar
+hrefs are used; chat acceptance/decline and private message extraction are unnecessary.
+Fictional fixtures cover both routes and initially absent controls. All 143 tests and final
+targeted tab-selection tests passed. Broader unattended traversal remains unverified.
+
+## November 25: names and consistent calendar titles
+
+Titles begin with Couchsurfing. Default hosting/stay titles include the guest/host name
+when available from the request banner or page title. Generic/Busy/Private modes hide
+names. Public publishing instructions use arbitrary local folder examples and explain
+provider-independent direct-file URL requirements.
+
+All **148 tests passed on Python 3.13.5 / Intel macOS** for the named-title update.
+Ruff, packaging, documentation checks and the secret scan passed. Public documentation
+and fixtures were checked for account-specific publishing paths and personal identifiers.

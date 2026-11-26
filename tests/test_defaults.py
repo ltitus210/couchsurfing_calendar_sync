@@ -18,6 +18,7 @@ from couchsync.scraper.hosting import (
     LayoutUnavailable,
     collect_hosting,
     incoming_status,
+    person_name,
     stay_dates,
     stay_state,
 )
@@ -114,7 +115,7 @@ def test_incoming_direction_is_required(heading, text, banner, accept, decline, 
     assert incoming_status(heading, text, banner, accept, decline, trip) == expected
 
 
-@pytest.mark.parametrize("empty", [False, True])
+@pytest.mark.parametrize("empty", [False, "No upcoming events", "Nothing Planned Yet"])
 @pytest.mark.parametrize("invited", [False, True])
 def test_default_event_layout_without_per_account_files(cfg, empty, invited):
     fixture = (Path(__file__).parent / "fixtures/spa-events.html").read_text()
@@ -134,7 +135,9 @@ def test_default_event_layout_without_per_account_files(cfg, empty, invited):
         )
         fixture = fixture.replace(
             "window.addEventListener('popstate',render);render();",
-            "const originalRender=render;render=function(){originalRender();const panel=document.querySelector('[role=tabpanel]');if(panel&&!panel.children.length)panel.innerHTML='<p>No upcoming events</p>';};window.addEventListener('popstate',render);render();",
+            "const originalRender=render;render=function(){originalRender();const panel=document.querySelector('[role=tabpanel]');if(panel&&!panel.children.length)panel.innerHTML='<p>"
+            + empty
+            + "</p>';};window.addEventListener('popstate',render);render();",
         )
 
     class Session:
@@ -199,9 +202,18 @@ def test_assumed_stays_ui_is_read_only_and_includes_both_directions():
             page = await context.new_page()
             source = next(s for s in profile(["hosting"])["sources"])
             records, note = await collect_hosting(page, source, 'role=button[name="Profile"]')
-            assert len(records) == 5
+            assert len(records) == 6
             assert {r.status for r in records} == {"pending", "confirmed"}
-            assert all(r.start == "2026-11-11" and r.end == "2026-11-12" for r in records)
+            assert all(
+                r.start == "2026-11-11" and r.end == "2026-11-12"
+                for r in records
+                if r.source_id != "Request_tp_cs"
+            )
+            request = next(r for r in records if r.source_id == "Request_tp_cs")
+            assert request.direction == "incoming" and request.status == "pending"
+            assert request.title == "Synthetic Guest"
+            assert (request.start, request.end) == ("2026-11-24", "2026-11-26")
+            assert "/c/chat/request/all/Request_ch_cr/stays/" in request.url
             assert {r.direction for r in records} == {"incoming", "outgoing"}
             assert (
                 next(r for r in records if r.source_id == "OutgoingAccepted_tp_cs").status
@@ -262,3 +274,38 @@ def test_outgoing_stay_state_uses_explicit_metadata(banner, expected):
     assert stay_state("Your Request", banner, False, False, True) == ("outgoing", expected)
     assert stay_state("Your Request", banner, True, True, True) is None
     assert stay_state("Your Stay", banner, False, False, False) is None
+
+
+def test_received_request_is_pending_without_accepting_the_chat():
+    assert stay_state("Pending Request", "Want to host Synthetic Guest?", False, False, False) == (
+        "incoming",
+        "pending",
+    )
+    assert stay_state("Your Request", "Want to host Synthetic Guest?", False, False, True) is None
+    assert (
+        stay_state("Confirmed Stay", "Want to host Synthetic Guest?", False, False, False) is None
+    )
+
+
+@pytest.mark.parametrize(
+    "page_title,banner,direction,expected",
+    [
+        ("Couchsurfing", "Want to host Fictional Traveler?", "incoming", "Fictional Traveler"),
+        (
+            "Unrelated - Messages - Couchsurfing",
+            "Want to host Fictional Traveler?",
+            "incoming",
+            "Fictional Traveler",
+        ),
+        ("Fictional Host - Messages - Couchsurfing", "Pending Stay", "outgoing", "Fictional Host"),
+        (
+            "Fictional Guest - Messages - Couchsurfing",
+            "Confirmed Stay",
+            "incoming",
+            "Fictional Guest",
+        ),
+        ("Couchsurfing", "Pending Stay", "incoming", "Guest"),
+    ],
+)
+def test_stay_person_name_comes_from_metadata(page_title, banner, direction, expected):
+    assert person_name(page_title, banner, direction) == expected

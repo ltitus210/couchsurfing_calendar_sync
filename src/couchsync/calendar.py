@@ -51,19 +51,18 @@ def generate(rows: list[dict], cfg: Config, feed: str = "all") -> bytes:
             else "Hosting Request"
         )
         prefix = cfg.prefixes.get(r.status, f"[{r.status.title()}]")
-        title = r.title
-        if r.kind == "hosting":
-            action = "Staying with" if r.direction == "outgoing" else "Hosting"
-            person = (
-                r.title if privacy == "full" else ("host" if r.direction == "outgoing" else "guest")
-            )
-            title = f"Couchsurfing: {action} {person}"
-        elif privacy in {"generic", "limited"}:
-            title = r.title if privacy == "limited" else "Couchsurfing event"
         if privacy in {"busy", "private"}:
-            title = "Busy"
+            title = "Couchsurfing Busy"
+        elif r.kind == "hosting":
+            person = (
+                r.title
+                if privacy in {"full", "limited"}
+                else ("Host" if r.direction == "outgoing" else "Guest")
+            )
+            title = f"Couchsurfing {category} {prefix}: {person}"
         else:
-            title = f"{category} {prefix} {title}"
+            detail = f" {r.title}" if privacy in {"full", "limited"} else ""
+            title = f"Couchsurfing {category} {prefix}{detail}"
         ev = Event()
         ev.add("uid", row["uid"])
         ev.add("dtstart", start)

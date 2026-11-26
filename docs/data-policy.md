@@ -21,10 +21,10 @@ require explicit UTC offsets or unambiguous IANA-zone times; no machine-local as
 Old events leave feeds after the retention period; database/history retention is separate
 and currently persists until the user removes local data.
 
-Default hosting/stay privacy is limited: generic guest/host titles, status, dates and
+Default hosting/stay privacy is limited: available guest/host names, status, dates and
 source page URL; no messages or addresses. Default event privacy includes title/status/dates,
 venue/postal address, About text and source page URL. Full hosting/stay mode may
-additionally expose names, descriptions and addresses.
+additionally expose descriptions and addresses.
 The ICS `URL` property links to the event or specific request/stay details; private pages
 still require Couchsurfing authentication. Source URLs are identifying metadata.
 Generic, Busy and Private modes omit URLs; Busy/Private also strip category/status/direction
@@ -47,3 +47,13 @@ UID, increment `SEQUENCE` and refresh modification timestamps. Unchanged details
 increment the sequence; explicit removal of details clears those fields. Failed scrapes
 preserve the previous good snapshot. The hourly worker and calendar client's own refresh
 schedule determine when changes appear; events not observed in a run remain retained.
+
+All titles begin with `Couchsurfing`. Event titles include the event state; hosting and
+surfing titles include the request state followed by the person's available name, such as
+`Couchsurfing Hosting Request [Pending]: Alex Example`. Generic mode substitutes Guest/Host;
+Busy/Private modes use `Couchsurfing Busy` and omit personal details.
+
+Pending → Confirmed does not change whose name is shown: incoming Hosting Requests retain
+the guest's name; outgoing Stays retain the host's name. If a later details page omits the
+name, the previously verified name for that same stay and direction is preserved. An
+explicitly observed new name can still replace it.

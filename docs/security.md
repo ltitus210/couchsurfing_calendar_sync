@@ -25,7 +25,8 @@ logging in again is required on another installation. Revoking a local session d
 revoke the website's server-side session; use the website's account controls too.
 
 Feed privacy applies before serialization. Default event mode includes title/status/dates, venue/postal address, About text and the source page URL;
-limited hosting/stays include source page URLs but omit guest/host names and personal fields.
+limited hosting/stays include available guest/host names and source page URLs, but omit
+private addresses and message text. Generic stay mode hides names.
 Generic event mode omits URLs, descriptions and locations. Request/stay URLs identify private pages and require website login. Full mode exposes selected source
 details. Private/busy mode omits source URLs, descriptions, locations, source identifiers,
 status metadata and categories; stable random UUIDs are still present for updates. No mode

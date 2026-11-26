@@ -85,6 +85,18 @@ class Database:
             previous = self.db.execute(
                 "SELECT * FROM records WHERE key=?", (record.key,)
             ).fetchone()
+            if previous and record.kind == "hosting":
+                old = Record(**json.loads(previous["payload"]))
+                fallback = "Host" if record.direction == "outgoing" else "Guest"
+                # A different status/page layout may omit the person's name. Keep the
+                # known name for this same stay and role rather than replacing it with
+                # a generic label; an explicitly observed new name still wins.
+                if (
+                    old.direction == record.direction
+                    and record.title.strip() in {"", fallback}
+                    and old.title.strip() not in {"", fallback}
+                ):
+                    record = replace(record, title=old.title)
             if (
                 observations_only
                 and previous

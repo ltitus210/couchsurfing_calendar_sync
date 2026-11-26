@@ -256,7 +256,7 @@ def test_successful_worker_and_dry_run(cfg):
         db.close()
         assert not (cfg.data / "snapshots" / "all.ics").exists()
         assert run(cfg, None, None)["result"] == "success"
-        assert b"Synthetic Guest" not in (cfg.data / "snapshots" / "all.ics").read_bytes()
+        assert b"Synthetic Guest" in (cfg.data / "snapshots" / "all.ics").read_bytes()
 
 
 def test_backup_restore_cli(cfg, tmp_path):

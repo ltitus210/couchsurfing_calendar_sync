@@ -65,7 +65,7 @@ availability/current sync status before assuming a client display issue.
 ## Other devices and iCloud
 
 Another device, iCloud's servers and Google Calendar cannot retrieve this Mac's
-`127.0.0.1` endpoint. Provision [remote HTTPS publication](remote-publishing.md) before
+`127.0.0.1` endpoint. Use [HTTPS or local-folder publishing](remote-publishing.md) with a usable public direct-file URL before
 using a subscription across devices. Choose an iCloud location where supported for that
 remote URL, and verify that each device displays/enables the subscription. This has not
 been validated by the local On My Mac test.

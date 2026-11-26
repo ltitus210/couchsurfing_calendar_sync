@@ -11,7 +11,7 @@ from filelock import FileLock
 
 from .calendar import generate
 from .database import Database
-from .publisher import WebDAV
+from .publisher import WebDAV, publish_local
 from .scraper.browser import scrape
 from .util import atomic_write, now
 
@@ -83,6 +83,7 @@ def run(cfg, session, vault, dry_run=False):
                 db.meta("metrics", json.dumps(metrics))
             for feed, data in rendered.items():
                 atomic_write(cfg.data / "snapshots" / f"{feed}.ics", data)
+            publish_local(cfg, rendered)
             if cfg.remote:
                 publisher = WebDAV(cfg, vault)
                 for feed, data in rendered.items():

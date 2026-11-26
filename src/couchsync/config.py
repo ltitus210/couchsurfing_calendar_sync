@@ -37,6 +37,7 @@ class Config:
             "confirmed": True,
         }
     )
+    local_publish_dir: str = ""
     remote: dict = field(default_factory=dict)
     categories: list[str] = field(
         default_factory=lambda: ["organized", "going", "interested", "invited", "hosting"]
@@ -64,6 +65,10 @@ class Config:
         return cfg
 
     def validate(self) -> None:
+        if not isinstance(self.local_publish_dir, str):
+            raise ValueError("local_publish_dir must be a directory path")
+        if self.local_publish_dir and not Path(self.local_publish_dir).expanduser().is_absolute():
+            raise ValueError("local_publish_dir must be absolute or start with ~")
         if not isinstance(self.selector_file, str) or not self.selector_file.endswith(".toml"):
             raise ValueError("selector_file must name a TOML selector profile")
         if not 3600 <= self.interval <= 604800:

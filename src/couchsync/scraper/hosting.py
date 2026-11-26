@@ -11,7 +11,7 @@ import re
 from datetime import date
 from urllib.parse import urljoin, urlsplit
 
-from playwright.async_api import TimeoutError as BrowserTimeout
+from playwright.async_api import TimeoutError as BrowserTimeout, expect
 
 from ..models import Record, deduplicate
 from ..util import https_url
@@ -39,7 +39,8 @@ MONTHS = {
     )
 }
 DATE_PART = re.compile(r"\b(" + "|".join(MONTHS) + r")\s+(\d{1,2})(?:,?\s+(\d{4}))?\b", re.I)
-STAY_LINK = re.compile(r"^(Pending|Confirmed|Upcoming|Accepted) Stay$", re.I)
+STAY_LINK = re.compile(r"^(?:(Pending|Confirmed|Upcoming|Accepted) Stay|Want to host .+\?)$", re.I)
+CHAT_PATH = r"/c/chat/(?:request/(?:all|received|sent)/)?[A-Za-z0-9_-]+"
 
 
 class LayoutUnavailable(Exception):
@@ -116,6 +117,7 @@ async def request_panel(page):
             if (
                 await node.get_by_role("textbox").count()
                 or await node.locator("[role=log], [role=list], ul, ol").count()
+                or await node.get_by_role("heading", level=4).count() > 1
             ):
                 break
             if (
@@ -142,6 +144,13 @@ async def when_text(panel) -> str:
 def stay_state(heading: str, banner: str, accept: bool, decline: bool, outgoing_trip: bool):
     """Identify the account's role from dedicated request metadata, never chat text."""
     outgoing = bool(re.search(r"\byour request\b", heading, re.I)) or outgoing_trip
+    if re.fullmatch(r"Want to host .+\?", banner, re.I):
+        # This dedicated banner belongs to a received, not-yet-accepted chat request.
+        if outgoing:
+            return None
+        if re.fullmatch(r"Pending Request", heading, re.I):
+            return "incoming", "pending"
+        return None
     if outgoing:
         # Contradictory traveler/host controls require layout repair.
         if accept or decline:
@@ -153,6 +162,20 @@ def stay_state(heading: str, banner: str, accept: bool, decline: bool, outgoing_
         return None
     status = incoming_status(heading, "", banner, accept, decline, False)
     return ("incoming", status) if status else None
+
+
+def person_name(page_title: str, banner: str, direction: str) -> str:
+    """Names come only from dedicated stay metadata or the chat's page title."""
+    if direction == "incoming":
+        match = re.fullmatch(r"Want to host (.+)\?", banner, re.I)
+        if match:
+            return match.group(1).strip()
+    suffix = " - Messages - Couchsurfing"
+    if page_title.endswith(suffix):
+        name = page_title[: -len(suffix)].strip()
+        if name:
+            return name
+    return "Host" if direction == "outgoing" else "Guest"
 
 
 async def parse_stay(page, banner: str) -> Record:
@@ -174,17 +197,15 @@ async def parse_stay(page, banner: str) -> Record:
         raise LayoutUnavailable()
     direction, status = state
     https_url(page.url, couchsurfing=True)
-    match = re.fullmatch(r"/c/chat/[^/]+/stays/([A-Za-z0-9_]+)", urlsplit(page.url).path)
+    match = re.fullmatch(CHAT_PATH + r"/stays/([A-Za-z0-9_]+)", urlsplit(page.url).path)
     if not match:
         raise LayoutUnavailable()
     start, end = stay_dates(await when_text(panel))
-    title = await page.title()
-    suffix = " - Messages - Couchsurfing"
-    person = title[: -len(suffix)].strip() if title.endswith(suffix) else ""
+    person = person_name(await page.title(), banner, direction)
     record = Record(
         source_id=match.group(1),
         kind="hosting",
-        title=person or ("Host" if direction == "outgoing" else "Guest"),
+        title=person,
         start=start,
         end=end,
         status=status,
@@ -205,15 +226,38 @@ async def sidebar(page):
         node = node.locator("xpath=..")
         if not await node.count():
             break
-        toggle = node.get_by_role("button", name="Stays", exact=True).and_(
-            page.locator("[aria-pressed]")
-        )
-        if (
-            await toggle.count() == 1
-            and await node.get_by_role("button", name="Pending", exact=True).count() == 1
-            and await node.get_by_role("button", name="Confirmed", exact=True).count() == 1
-        ):
+        toggle = node.get_by_role("button", name="Stays", exact=True)
+        # Pending/Confirmed appear only after Stays is selected on the live site.
+        if await toggle.count() == 1:
             return node, toggle
+    raise LayoutUnavailable()
+
+
+async def chat_links(page):
+    """Read sidebar hrefs only, without extracting chat previews or message bodies."""
+    search = page.get_by_role("searchbox").first
+    if not await search.count():
+        raise LayoutUnavailable()
+    node = search
+    for _ in range(12):
+        node = node.locator("xpath=..")
+        if not await node.count() or await node.get_by_role("textbox").count():
+            break
+        links = []
+        for link in await node.locator("a[href]").all():
+            url = urljoin(page.url, await link.get_attribute("href") or "")
+            parts = urlsplit(url)
+            if (
+                parts.scheme == "https"
+                and parts.hostname in {"www.couchsurfing.com", "couchsurfing.com"}
+                and re.fullmatch(CHAT_PATH, parts.path)
+            ):
+                links.append(parts._replace(query="", fragment="").geturl())
+        if links:
+            return links
+        # A sidebar with a recognized explicit empty caption can legitimately have no links.
+        if await node.get_by_text(re.compile(r"^No (Stays|Requests|Chats) Yet", re.I)).count():
+            return []
     raise LayoutUnavailable()
 
 
@@ -229,41 +273,57 @@ async def collect_hosting(page, source, auth_marker):
         await page.get_by_role("heading", name="Messages", exact=True).first.wait_for(
             state="visible"
         )
-        chats = set()
-        for tab_name in ("Chats", "Chat Requests"):
+        chats = {}
+        # Inspect received requests first so a new pending request is not crowded out
+        # by older ordinary chats in the bounded observation batch.
+        for tab_name in ("Chat Requests", "Chats"):
             tab = page.get_by_role("tab", name=tab_name, exact=True)
             if not await tab.count():
                 continue
             await tab.click()
+            await expect(tab).to_have_attribute("aria-selected", "true", timeout=15000)
             try:
+                if tab_name == "Chat Requests":
+                    all_filter = page.get_by_role("button", name="All", exact=True)
+                    if await all_filter.count() == 1:
+                        await all_filter.click()
+                    await asyncio.sleep(1)
+                    for url in await chat_links(page):
+                        chats.setdefault(url, None)
+                    continue
                 area, toggle = await sidebar(page)
-            except LayoutUnavailable:
+                if await toggle.get_attribute("aria-pressed") != "true":
+                    await toggle.click()
+                await page.get_by_role("button", name="Pending", exact=True).wait_for(
+                    state="visible"
+                )
+                await page.get_by_role("button", name="Confirmed", exact=True).wait_for(
+                    state="visible"
+                )
+                for state in ("Pending", "Confirmed"):
+                    if traffic.restricted(page.context):
+                        raise SelectorError("Account access restriction encountered; stopping")
+                    await page.get_by_role("button", name=state, exact=True).click()
+                    await asyncio.sleep(1)
+                    for url in await chat_links(page):
+                        chats.setdefault(url, None)
+            except (LayoutUnavailable, BrowserTimeout):
                 unknown += 1
                 continue
-            if await toggle.get_attribute("aria-pressed") != "true":
-                await toggle.click()
-            for state in ("Pending", "Confirmed"):
-                if traffic.restricted(page.context):
-                    raise SelectorError("Account access restriction encountered; stopping")
-                await area.get_by_role("button", name=state, exact=True).click()
-                await asyncio.sleep(1)
-                for link in await area.locator("a[href]").all():
-                    url = urljoin(page.url, await link.get_attribute("href") or "")
-                    parts = urlsplit(url)
-                    if parts.hostname in {
-                        "www.couchsurfing.com",
-                        "couchsurfing.com",
-                    } and re.fullmatch(r"/c/chat/[^/]+", parts.path):
-                        chats.add(parts._replace(query="", fragment="").geturl())
         limit = source.get("max_items", 20)
         capped = len(chats) > limit
-        for url in sorted(chats)[:limit]:
+        for url in list(chats)[:limit]:
             if traffic.restricted(page.context):
                 raise SelectorError("Account access restriction encountered; stopping")
             await asyncio.sleep(1)
             await navigate(page, url)
             await page.locator(auth_marker).wait_for(state="visible")
             banners = page.get_by_role("link", name=STAY_LINK)
+            try:
+                await banners.first.wait_for(state="visible", timeout=3000)
+            except BrowserTimeout:
+                unknown += 1
+                continue
             chosen = None
             for candidate in await banners.all():
                 if await candidate.locator(
@@ -277,7 +337,14 @@ async def collect_hosting(page, source, auth_marker):
             if chosen is None:
                 unknown += 1
                 continue
-            banner = (await chosen.inner_text()).strip()
+            banner = (await chosen.get_attribute("aria-label") or await chosen.inner_text()).strip()
+            caption = re.match(
+                r"^(Want to host [^\n]+?\?|(?:Pending|Confirmed|Upcoming|Accepted) Stay)(?:\s|$)",
+                banner,
+                re.I,
+            )
+            if caption:
+                banner = caption.group(1)
             target = urljoin(page.url, await chosen.get_attribute("href") or "")
             https_url(target, couchsurfing=True)
             await chosen.click()
