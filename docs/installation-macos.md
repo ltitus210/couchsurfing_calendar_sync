@@ -74,7 +74,7 @@ The local `man launchd.plist` was consulted during implementation. StartInterval
 firings during sleep or while a job is running; it does not guarantee wake catch-up.
 StartCalendarInterval coalesces missed calendar firings on wake. The worker combines
 StartInterval=3600, a top-of-hour calendar trigger and RunAtLoad. A persistent last-attempt
-guard limits actual scraping to the configured interval even when triggers overlap;
+guard limits ordinary scheduled scraping to the configured interval even when triggers overlap;
 `not_due` immediately after start can be expected. A filesystem lock prevents overlap.
 Longer custom intervals are enforced by the guard. No wake or exact-time execution is promised.
 
@@ -87,3 +87,6 @@ exception payloads, HTML, cookies, tokens, event titles and guest details.
 
 Follow [the uninstall commands](uninstall.md) to remove services, subscriptions and the
 package. Saved data is kept unless you choose the optional cleanup.
+
+For an immediate manual update, use `couchsync sync --force` with your normal configuration.
+This leaves scheduled job definitions unchanged and restarts the ordinary interval.

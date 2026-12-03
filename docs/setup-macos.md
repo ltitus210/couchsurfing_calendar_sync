@@ -51,7 +51,7 @@ couchsync preview
 |---|---|
 | `updated_observations`, `complete: false` | Saved observed records; full-list coverage is unverified. Check preview. |
 | `source_notes` | Read the notes: an unavailable Invited view or unrecognized hosting layout can be skipped. |
-| `not_due` | Wait until an hour after the last attempt. |
+| `not_due` | Wait until an hour after the last attempt, or use the manual command below. |
 | Error | Stop and [troubleshoot](troubleshooting.md). |
 
 **Look for:** expected titles and dates. Preview uses UTC; Calendar shows local times.
@@ -63,6 +63,16 @@ Incoming/confirmed stay layouts and empty-state wording await live validation. [
 
 Sync/check/dry-run share the hourly guard, including failures. They are alternatives,
 not three required setup commands. Preview is local and can be repeated.
+
+### Update manually now
+
+```sh
+couchsync sync --force
+```
+
+Use your usual `--config` argument if applicable. This bypasses only the waiting interval;
+locking, authentication, site access checks and validation still apply. The attempt restarts
+the normal hourly interval. Scheduled jobs continue using ordinary `sync`.
 
 ## 4. Apple Calendar
 

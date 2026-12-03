@@ -37,7 +37,7 @@ change the scraper's selectors. Keep the requested Chrome page open while suppor
 | No selectors configured / selector file missing | An absent default `selectors.toml` uses built-in defaults. A missing custom file must be restored, or remove the custom `selector_file` setting to use defaults |
 | `events-first.toml` does not exist | That is a legacy custom profile, not wizard output. New installs can use `couchsync sync` without it |
 | `upgrade-events` cannot find/upgrade a profile | Only older custom event profiles need migration. New defaults are already current |
-| `not_due` | A sync/check/dry-run, including a failed one, happened within the configured interval. Wait normally one hour from that attempt; do not reset timestamps |
+| `not_due` | A sync/check/dry-run, including a failed one, happened within the configured interval. Wait normally one hour, or explicitly run `sync --force` for a manual update. Do not edit timestamps |
 | `updated_observations`, `complete: false` | Expected successful observation update with unverified full-list coverage; missing records remain preserved |
 | Event count differs from inspected profile | Fixed-count bootstrap safety check. Re-inspect if unexpected; after a validated first run, use the documented profile upgrade rather than guessing counts |
 | Organizing shows Nothing Planned Yet | Normal empty state supported by current defaults. Older custom profiles without an empty marker can block the whole update |

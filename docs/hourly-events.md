@@ -55,7 +55,7 @@ from hourly-worker installation because count changes would stop them.
 
 If the Inspector is still open, press Resume there first to save the session and return
 to the terminal. Do not run another sync merely to measure again: successful and failed
-attempts are limited to the configured interval. `not_due` means the existing guard worked.
+ordinary attempts are limited to the configured interval; explicit `sync --force` can run a manual update sooner. `not_due` means the existing guard worked.
 Preview/status/serve and profile upgrades do not request Couchsurfing data.
 
 ## Traffic changes and measurement
@@ -121,3 +121,20 @@ for both jobs and HTTP 200 from the managed publisher. This proves startup and a
 not a later scheduled scrape. Confirm `last_success` advances after a full interval while
 the Mac is logged in/awake. Sleep/wake behavior, Windows runtime and hosted CI results
 have not been verified by those local startup checks.
+
+## Manual updates alongside scheduled runs
+
+```sh
+couchsync sync --force
+```
+
+Keep your usual `--config` argument. `--force` skips only the local timing guard and
+records a new attempt, so subsequent scheduled runs wait the normal interval. It does
+not override another worker's lock, website access restrictions, login requirements or
+scrape validation. It can be combined with `--dry-run` to validate without replacing feeds.
+Scheduled jobs never use `--force` automatically.
+
+The event collector accommodates cards appended by the website after detail navigation:
+it re-reads list identities and collects new entries in at most three passes, reusing
+verified details. It still aborts if the list remains unstable and never claims full-list
+coverage from a stable rendered batch.

@@ -30,7 +30,8 @@ couchsync serve
 
 **Look for:** `updated_observations`, expected titles/dates in preview, then a running server.
 `complete: false` means full-list coverage is unverified; missing entries are retained.
-`not_due` means wait until an hour after the last attempt.
+`not_due` means the normal interval has not elapsed. To update manually now, run
+`couchsync sync --force` with your usual configuration argument.
 
 **In Apple Calendar:** File → New Calendar Subscription →
 `http://127.0.0.1:8765/couchsurfing.ics` → **On My Mac**.

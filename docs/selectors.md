@@ -106,7 +106,8 @@ full coverage. [Upgrade behavior and limits](hourly-events.md) explain observati
 
 Choose **one** of `scraper check`, `sync --dry-run`, or `sync` for a live validation attempt.
 Check and dry-run validate without writing a calendar snapshot; `sync` writes snapshots on
-success. They all share the hourly guard, including failed attempts. Preview is local and
+success. They share the hourly guard, including failed attempts; an explicit manual
+`sync --force` (optionally `--dry-run`) can bypass the waiting interval. Preview is local and
 can be repeated without another website request.
 
 Validate real empty lists, paging/infinite scrolling, all intended states and transitions,

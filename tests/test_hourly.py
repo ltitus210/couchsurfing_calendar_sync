@@ -76,9 +76,15 @@ def profile(observed=True):
     }
 
 
-def test_spa_variable_counts_and_shared_details(cfg):
+@pytest.mark.parametrize("expanded", [False, True])
+def test_spa_variable_counts_and_shared_details(cfg, expanded):
     cfg.selectors.write_text(tomli_w.dumps(profile()))
     fixture = (Path(__file__).parent / "fixtures/spa-events.html").read_text()
+    if expanded:
+        fixture = fixture.replace(
+            "window.addEventListener('popstate',render);render();",
+            "window.expanded=false;window.addEventListener('popstate',()=>{if(!window.expanded){memberships.going.push('Example4_ho','Example5_ho');window.expanded=true;}render();});render();",
+        )
 
     class Session:
         def load(self):
@@ -100,19 +106,26 @@ def test_spa_variable_counts_and_shared_details(cfg):
 
             with patch("couchsync.scraper.browser.browser", reuse):
                 records, metrics = await scrape(cfg, Session())
-            assert metrics["sources"] == {"going": 2, "interested": 1, "organized": 1}
+            assert metrics["sources"] == {
+                "going": 4 if expanded else 2,
+                "interested": 1,
+                "organized": 1,
+            }
             assert metrics["complete"] is False and metrics["observations_only"] is True
             assert (
                 metrics["requests"] == 1
             )  # One app load; list tabs/details use client navigation.
-            assert len(records) == 3
+            assert len(records) == (5 if expanded else 3)
             organized = next(r for r in records if r.source_id == "Example1_ho")
             assert (
                 organized.relationships == ["going", "organizing"]
                 and organized.status == "organizing"
             )
             visits = await context.pages[0].evaluate("window.visits")
-            assert visits == {"Example1_ho": 1, "Example2_ho": 1, "Example3_ho": 1}
+            expected = {"Example1_ho": 1, "Example2_ho": 1, "Example3_ho": 1}
+            if expanded:
+                expected.update({"Example4_ho": 1, "Example5_ho": 1})
+            assert visits == expected
 
     asyncio.run(check())
 
@@ -344,5 +357,26 @@ def test_generic_detail_queries_remain_distinct():
             )
             records = await collect_page(page, source, "#signed-in", {})
             assert [record.source_id for record in records] == ["1", "2"]
+
+    asyncio.run(check())
+
+
+def test_observed_collection_stops_if_list_keeps_changing():
+    from unittest.mock import AsyncMock
+    from couchsync.scraper.browser import collect_observed_source
+
+    async def check():
+        with (
+            patch(
+                "couchsync.scraper.browser.event_link_snapshot",
+                AsyncMock(side_effect=[["first"], ["first", "second"]] * 3),
+            ),
+            patch(
+                "couchsync.scraper.browser.collect_page", AsyncMock(return_value=[event()])
+            ) as collect,
+        ):
+            with pytest.raises(SelectorError, match="kept changing"):
+                await collect_observed_source(object(), {}, "auth", {})
+            assert collect.await_count == 3
 
     asyncio.run(check())

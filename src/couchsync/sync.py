@@ -35,7 +35,7 @@ def snapshots(db, cfg):
     return rendered
 
 
-def run(cfg, session, vault, dry_run=False):
+def run(cfg, session, vault, dry_run=False, *, force=False):
     cfg.initialize()
     log = logger(cfg)
     started = time.monotonic()
@@ -44,12 +44,14 @@ def run(cfg, session, vault, dry_run=False):
         try:
             last = db.meta("last_attempt")
             if (
-                last
+                not force
+                and last
                 and (datetime.now(UTC) - datetime.fromisoformat(last)).total_seconds()
                 < cfg.interval
             ):
                 return {"result": "not_due"}
-            # Attempts, including failures and dry runs, respect the rate limit.
+            # Every attempt, including forced/failed/dry-run attempts, restarts the
+            # normal interval. Force bypasses only timing, never the lock or site checks.
             with db.transaction():
                 db.meta("last_attempt", now())
             records, metrics = asyncio.run(scrape(cfg, session))

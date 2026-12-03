@@ -38,6 +38,11 @@ def parser():
         commands.add_parser(name)
     sync = commands.add_parser("sync")
     sync.add_argument("--dry-run", action="store_true")
+    sync.add_argument(
+        "--force",
+        action="store_true",
+        help="Run now instead of waiting for the normal sync interval",
+    )
     export = commands.add_parser("export")
     export.add_argument("--output", type=Path, required=True)
     export.add_argument(
@@ -271,7 +276,7 @@ def execute(args):
             asyncio.run(browser.login(session))
     elif cmd == "sync":
         vault, session = auth_objects(cfg)
-        print(json.dumps(run(cfg, session, vault, args.dry_run), indent=2))
+        print(json.dumps(run(cfg, session, vault, args.dry_run, force=args.force), indent=2))
     elif cmd == "status":
         status(cfg)
     elif cmd in {"export", "preview"}:

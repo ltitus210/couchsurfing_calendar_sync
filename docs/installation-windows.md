@@ -65,3 +65,12 @@ Inspection does not automatically rewrite settings.
 
 Follow [the uninstall commands](uninstall.md) to remove services, subscriptions and the
 package. Saved data is kept unless you choose the optional cleanup.
+
+For an immediate manual update from PowerShell:
+
+```powershell
+.\.venv\Scripts\couchsync sync --force
+```
+
+Keep your usual `--config` argument. Scheduled runs retain their normal interval; manual
+force does not bypass locking or website access restrictions.

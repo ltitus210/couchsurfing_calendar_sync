@@ -167,3 +167,21 @@ when event metadata uses UTC. Tests cover the duration boundary, midnight/multi-
 DST changes, timezone choice and transitions back to timed entries. All **164 tests passed
 on Python 3.13.5 / Intel macOS**. Existing saved feeds were regenerated without a live
 website scrape; broader calendar-client rendering remains a separate integration check.
+
+## December 3: manual forced updates
+
+`sync --force` bypasses only the local interval guard. Tests verify that ordinary runs
+still wait, forced attempts restart that interval, concurrent workers remain locked out,
+access errors preserve snapshots, and forced dry-runs cannot publish. Scheduled jobs
+continue using plain `sync`.
+
+A live manual attempt exposed an event list that appended cards during detail navigation.
+Collection now verifies stable URL identities in a maximum of three passes and reuses
+verified detail records. Fictional Chromium fixtures cover the expanding list without
+duplicate detail fetches; a perpetually changing list still fails closed.
+
+The expanded **171-test suite passed on Python 3.13.5 / Intel macOS**, together with
+lint, packaging, documentation-example checks and the secret scan. A live forced run
+updated observed event records and the configured local-folder feed. Its optional stay
+source reported an unrecognized layout and retained previous stays; invitations were
+not available in that view. This does not establish complete source coverage.

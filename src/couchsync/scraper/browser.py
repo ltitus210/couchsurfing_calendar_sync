@@ -163,6 +163,38 @@ async def collect_page(page, source: dict, auth_marker: str, seen=None) -> list:
     return result
 
 
+async def event_link_snapshot(page, source):
+    """Read list identities without relying on a transient rendered-card count."""
+    from urllib.parse import urljoin, urlsplit
+
+    urls = []
+    for item in await page.locator(source["item"]).all():
+        link = item.locator(source["detail_link"])
+        if await link.count() != 1:
+            raise SelectorError("Detail link selector changed")
+        url = urljoin(page.url, await link.get_attribute("href") or "")
+        https_url(url, couchsurfing=True)
+        urls.append(urlsplit(url)._replace(query="", fragment="").geturl())
+    if len(urls) != len(set(urls)):
+        raise SelectorError("Observed event detail links are not unique")
+    return urls
+
+
+async def collect_observed_source(page, source, auth_marker, seen):
+    # The SPA can append more events after returning from a detail page. Collect the
+    # expanded list with the existing verified-detail cache, bounded to three passes.
+    # This is still an observation batch, not evidence of full-list completeness.
+    for _ in range(3):
+        before = await event_link_snapshot(page, source)
+        batch = await collect_page(page, source, auth_marker, seen)
+        after = await event_link_snapshot(page, source)
+        if before == after and len(batch) == len(after):
+            return batch
+    raise SelectorError(
+        "Event list kept changing while extracting details; previous data preserved"
+    )
+
+
 async def detail_in_same_tab(page, link, url, source, auth_marker):
     """Use ordinary event links and browser Back to preserve the loaded app shell."""
     from urllib.parse import urlsplit
@@ -286,7 +318,14 @@ async def scrape(cfg, session) -> tuple[list, dict]:
                     raise SelectorError("Account access restriction encountered; stopping")
                 https_url(page.url, couchsurfing=True)
                 try:
-                    batch = await collect_page(page, source, adapter["auth_marker"], detail_seen)
+                    if source.get("completion") == "observed":
+                        batch = await collect_observed_source(
+                            page, source, adapter["auth_marker"], detail_seen
+                        )
+                    else:
+                        batch = await collect_page(
+                            page, source, adapter["auth_marker"], detail_seen
+                        )
                 except SelectorError as exc:
                     raise SelectorError(f"{source['category']}: {exc}") from None
                 if blocked:
@@ -296,8 +335,7 @@ async def scrape(cfg, session) -> tuple[list, dict]:
                 if source.get("completion") == "observed":
                     if len(source_records) != len(batch):
                         raise SelectorError("Observed event identities are not unique")
-                    if await page.locator(source["item"]).count() != len(batch):
-                        raise SelectorError("Event list changed while extracting details")
+                    # collect_observed_source already checked stable list identities.
                     finished = True  # Observation batch verified; source completeness stays false.
                     break
                 if "expected_count" in source:
