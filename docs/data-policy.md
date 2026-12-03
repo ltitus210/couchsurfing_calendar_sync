@@ -57,3 +57,15 @@ Pending → Confirmed does not change whose name is shown: incoming Hosting Requ
 the guest's name; outgoing Stays retain the host's name. If a later details page omits the
 name, the previously verified name for that same stay and direction is preserved. An
 explicitly observed new name can still replace it.
+
+Events lasting **more than 12 elapsed hours** are displayed as all-day entries. Exactly
+12 hours remains timed. Multi-day entries cover the dates touched by the event; an end
+at midnight does not add another day. Original source timestamps remain in the database,
+so later schedule changes can move the same entry between timed and all-day display.
+Hosting requests and stays keep their existing all-day arrival/checkout behavior.
+
+All-day boundaries use the event's IANA timezone when supplied, otherwise its source
+offsets. Set `all_day_timezone = "America/New_York"` (or another IANA timezone) at the
+top of the configuration to use your preferred calendar timezone for those dates. Short
+events retain their timed UTC values. Titles, URLs, privacy and availability rules are
+unchanged by this display policy.

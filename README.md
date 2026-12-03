@@ -57,6 +57,7 @@ Titles start with Couchsurfing, for example:
 - `Couchsurfing Hosting Request [Pending]: Alex Example`
 - `Couchsurfing Stay [Confirmed]: Sam Example`
 
+Events longer than 12 hours display as all-day or multi-day entries; events of 12 hours or less stay timed.
 Guest/host names are included by default when available. Generic/Busy/Private modes hide names.
 
 Event entries include the venue/postal address, About text and source page URL with

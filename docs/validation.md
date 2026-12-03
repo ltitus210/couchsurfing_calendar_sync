@@ -157,3 +157,13 @@ provider-independent direct-file URL requirements.
 All **148 tests passed on Python 3.13.5 / Intel macOS** for the named-title update.
 Ruff, packaging, documentation checks and the secret scan passed. Public documentation
 and fixtures were checked for account-specific publishing paths and personal identifiers.
+
+## December 2: long events displayed all-day
+
+Events over 12 elapsed hours now use ICS DATE values, covering every touched calendar
+date with an exclusive end. Exactly 12 hours remains timed. Original source timestamps
+and stable UIDs are preserved. The configurable all-day timezone determines local dates
+when event metadata uses UTC. Tests cover the duration boundary, midnight/multi-day spans,
+DST changes, timezone choice and transitions back to timed entries. All **164 tests passed
+on Python 3.13.5 / Intel macOS**. Existing saved feeds were regenerated without a live
+website scrape; broader calendar-client rendering remains a separate integration check.

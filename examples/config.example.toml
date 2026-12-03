@@ -8,6 +8,8 @@
 name = "Couchsurfing"
 interval = 3600
 retention_days = 90
+# Optional timezone for all-day display of events longer than 12 hours.
+# all_day_timezone = "America/New_York"
 max_cancellations = 0.5
 port = 8765
 # Event categories plus hosting (incoming Hosting Requests and outgoing Stays).

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from icalendar import Calendar, Event
 
@@ -36,9 +37,21 @@ def generate(rows: list[dict], cfg: Config, feed: str = "all") -> bytes:
             continue
         if r.kind == "hosting" and end == start:
             end += timedelta(days=1)  # Explicit same-day stays occupy that day.
-        # UTC avoids floating times and client-dependent timezone database differences.
         if isinstance(start, datetime):
-            start, end = start.astimezone(UTC), end.astimezone(UTC)
+            # Compare elapsed time in UTC: wall-clock subtraction can be wrong at DST.
+            duration = end.astimezone(UTC) - start.astimezone(UTC)
+            if duration > timedelta(hours=12):
+                zone = cfg.all_day_timezone or r.timezone
+                if zone:
+                    start, end = start.astimezone(ZoneInfo(zone)), end.astimezone(ZoneInfo(zone))
+                # ICS all-day DTEND is exclusive. Midnight already ends the previous
+                # day; any other end time includes that calendar date.
+                start_day = start.date()
+                end_day = end.date() + timedelta(days=int(end.time() != time.min))
+                start, end = start_day, max(start_day + timedelta(days=1), end_day)
+            else:
+                # Keep short events timed with explicit UTC timestamps.
+                start, end = start.astimezone(UTC), end.astimezone(UTC)
         privacy = settings.get(
             f"{r.kind if r.kind == 'hosting' else 'event'}_privacy",
             cfg.hosting_privacy if r.kind == "hosting" else cfg.event_privacy,

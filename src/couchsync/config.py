@@ -19,6 +19,7 @@ class Config:
     logs: Path
     interval: int = 3600
     retention_days: int = 90
+    all_day_timezone: str = ""
     max_cancellations: float = 0.5
     selector_file: str = "selectors.toml"
     name: str = "Couchsurfing"
@@ -65,6 +66,15 @@ class Config:
         return cfg
 
     def validate(self) -> None:
+        if not isinstance(self.all_day_timezone, str):
+            raise ValueError("all_day_timezone must be an IANA timezone or empty")
+        if self.all_day_timezone:
+            from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+            try:
+                ZoneInfo(self.all_day_timezone)
+            except (ZoneInfoNotFoundError, ValueError):
+                raise ValueError("all_day_timezone must be a valid IANA timezone") from None
         if not isinstance(self.local_publish_dir, str):
             raise ValueError("local_publish_dir must be a directory path")
         if self.local_publish_dir and not Path(self.local_publish_dir).expanduser().is_absolute():

@@ -391,3 +391,78 @@ def test_confirmation_keeps_the_correct_person_name(
     renamed = components(db, cfg)[0]
     assert renamed["uid"] == pending["uid"] and int(renamed["sequence"]) == 2
     assert str(renamed["summary"]).endswith(": Updated Person")
+
+
+@pytest.mark.parametrize(
+    "start,end,all_day,expected_start,expected_end",
+    [
+        ("2026-12-05T08:00:00Z", "2026-12-05T19:59:59Z", False, None, None),
+        ("2026-12-05T08:00:00Z", "2026-12-05T20:00:00Z", False, None, None),
+        ("2026-12-05T08:00:00Z", "2026-12-05T20:00:01Z", True, "2026-12-05", "2026-12-06"),
+        ("2026-12-05T18:00:00Z", "2026-12-06T07:00:00Z", True, "2026-12-05", "2026-12-07"),
+        ("2026-12-05T08:00:00Z", "2026-12-08T00:00:00Z", True, "2026-12-05", "2026-12-08"),
+        ("2026-12-05T08:00:00Z", "2026-12-08T00:00:01Z", True, "2026-12-05", "2026-12-09"),
+        ("2027-03-14T00:00:00-05:00", "2027-03-14T13:00:00-04:00", False, None, None),
+        (
+            "2027-11-07T00:00:00-04:00",
+            "2027-11-07T12:00:00-05:00",
+            True,
+            "2027-11-07",
+            "2027-11-08",
+        ),
+    ],
+)
+def test_long_events_use_all_day_dates_and_real_elapsed_duration(
+    db, cfg, start, end, all_day, expected_start, expected_end
+):
+    from datetime import datetime
+
+    record = replace(event("going"), start=start, end=end)
+    apply(db, [record])
+    item = components(db, cfg)[0]
+    assert (item["dtstart"].params.get("VALUE") == "DATE") is all_day
+    assert (item["dtend"].params.get("VALUE") == "DATE") is all_day
+    if all_day:
+        assert item.decoded("dtstart") == date.fromisoformat(expected_start)
+        assert item.decoded("dtend") == date.fromisoformat(expected_end)
+    else:
+        assert isinstance(item.decoded("dtstart"), datetime)
+        assert item.decoded("dtstart") == datetime.fromisoformat(start)
+        assert item.decoded("dtend") == datetime.fromisoformat(end)
+    assert item["x-couchsync-status"] == "going"
+    assert str(item["transp"]) == "OPAQUE"
+    assert db.rows()[0]["payload"] == record.payload()  # Source timestamps stay intact.
+
+
+@pytest.mark.parametrize("timezone_source", ["config", "record"])
+def test_long_event_calendar_days_use_selected_timezone(db, cfg, timezone_source):
+    record = replace(event(), start="2026-12-06T01:00:00Z", end="2026-12-06T15:00:00Z")
+    if timezone_source == "config":
+        cfg.all_day_timezone = "America/New_York"
+    else:
+        record = replace(record, timezone="America/New_York")
+    apply(db, [record])
+    item = components(db, cfg)[0]
+    assert item.decoded("dtstart") == date(2026, 12, 5)
+    assert item.decoded("dtend") == date(2026, 12, 7)
+
+
+def test_crossing_long_event_threshold_updates_existing_uid(db, cfg):
+    original = replace(event(), start="2026-12-05T08:00:00Z", end="2026-12-05T20:00:00Z")
+    uid = None
+    for sequence, record in enumerate(
+        [original, replace(original, end="2026-12-05T21:00:00Z"), original]
+    ):
+        apply(db, [record])
+        item = components(db, cfg)[0]
+        uid = uid or item["uid"]
+        assert item["uid"] == uid and int(item["sequence"]) == sequence
+        assert (item["dtstart"].params.get("VALUE") == "DATE") is (sequence == 1)
+
+
+def test_all_day_timezone_config_validation(cfg):
+    cfg.all_day_timezone = "America/New_York"
+    cfg.validate()
+    cfg.all_day_timezone = "Unknown/Timezone"
+    with pytest.raises(ValueError):
+        cfg.validate()
