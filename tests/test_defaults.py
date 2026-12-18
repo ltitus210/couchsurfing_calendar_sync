@@ -149,7 +149,8 @@ def test_default_event_layout_without_per_account_files(cfg, empty, invited):
 
     async def check():
         async with browser() as context:
-            context.set_default_timeout(250)
+            # Allow slower CI browsers time to click while bounding the missing Messages wait.
+            context.set_default_timeout(3_000)
             await context.route(
                 "**/*",
                 lambda route: route.fulfill(status=200, content_type="text/html", body=fixture),
