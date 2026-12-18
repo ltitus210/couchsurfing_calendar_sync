@@ -54,6 +54,8 @@ def profile(categories: list[str]) -> dict:
         # English empty-state wording is an explicit layout assumption. These markers
         # are scoped to the selected panel and exclude event-card descendants.
         words = r"^(no (upcoming )?(events|invitations)|nothing (here|planned yet$|to (show|see))|you (haven.t|have not|aren.t|are not|don.t|do not).*(events|invited|going|organizing|interested))"
+        if category == "interested":
+            words += "|^nothing caught your eye$"
         source["empty"] = panel + f' >> :text-matches("{words}", "i"):not([data-couch-crash] *)'
         if category == "invited":
             source["optional"] = True

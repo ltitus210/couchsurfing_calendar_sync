@@ -16,6 +16,7 @@ from couchsync.scraper.browser import browser, scrape
 from couchsync.scraper.defaults import profile
 from couchsync.scraper.hosting import (
     LayoutUnavailable,
+    chat_links,
     collect_hosting,
     incoming_status,
     person_name,
@@ -138,6 +139,13 @@ def test_default_event_layout_without_per_account_files(cfg, empty, invited):
             "const originalRender=render;render=function(){originalRender();const panel=document.querySelector('[role=tabpanel]');if(panel&&!panel.children.length)panel.innerHTML='<p>"
             + empty
             + "</p>';};window.addEventListener('popstate',render);render();",
+        )
+
+    if empty == "Nothing Planned Yet":
+        fixture = fixture.replace(
+            "panel.innerHTML='<p>Nothing Planned Yet</p>'",
+            """panel.innerHTML=panel.getAttribute('aria-label')==='Interested'
+            ? '<p>Nothing Caught Your Eye</p>' : '<p>Nothing Planned Yet</p>'""",
         )
 
     class Session:
@@ -310,3 +318,18 @@ def test_received_request_is_pending_without_accepting_the_chat():
 )
 def test_stay_person_name_comes_from_metadata(page_title, banner, direction, expected):
     assert person_name(page_title, banner, direction) == expected
+
+
+def test_stay_filter_empty_labels():
+    async def check():
+        async with browser() as context:
+            page = await context.new_page()
+            for label in ("No Pending Yet", "No Confirmed Yet", "Unknown"):
+                await page.set_content(f'<aside><input type="search"><p>{label}</p></aside>')
+                if label == "Unknown":
+                    with pytest.raises(LayoutUnavailable):
+                        await chat_links(page)
+                else:
+                    assert await chat_links(page) == []
+
+    asyncio.run(check())

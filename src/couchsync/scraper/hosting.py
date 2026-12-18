@@ -256,7 +256,7 @@ async def chat_links(page):
         if links:
             return links
         # A sidebar with a recognized explicit empty caption can legitimately have no links.
-        if await node.get_by_text(re.compile(r"^No (Stays|Requests|Chats) Yet", re.I)).count():
+        if await node.get_by_text(re.compile(r"^No (Stays|Requests|Chats|Pending|Confirmed) Yet", re.I)).count():
             return []
     raise LayoutUnavailable()
 
@@ -305,8 +305,12 @@ async def collect_hosting(page, source, auth_marker):
                         raise SelectorError("Account access restriction encountered; stopping")
                     await page.get_by_role("button", name=state, exact=True).click()
                     await asyncio.sleep(1)
-                    for url in await chat_links(page):
-                        chats.setdefault(url, None)
+                    try:
+                        for url in await chat_links(page):
+                            chats.setdefault(url, None)
+                    except LayoutUnavailable:
+                        # An unfamiliar Pending panel must not hide Confirmed stays.
+                        unknown += 1
             except (LayoutUnavailable, BrowserTimeout):
                 unknown += 1
                 continue
